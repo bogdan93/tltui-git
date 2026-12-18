@@ -91,6 +91,16 @@ func (m CalendarModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case NationalHolidaysFetchedMsg:
+		return m.handleNationalHolidaysFetched(msg)
+
+	case NationalHolidaysConfirmedMsg:
+		return m.handleNationalHolidaysConfirmed(msg)
+
+	case NationalHolidaysCanceledMsg:
+		m.ActiveModal = nil
+		return m, nil
+
 	case WorkhourDeleteConfirmedMsg:
 		return m.handleWorkhourDeleted(msg)
 
@@ -183,6 +193,9 @@ func (m CalendarModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case "g":
 			return m.handleOpenReportGenerator()
+
+		case "n":
+			return m.handleFetchNationalHolidays()
 
 		case "enter":
 			return m.handleOpenDayView()

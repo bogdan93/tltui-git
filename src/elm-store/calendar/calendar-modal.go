@@ -112,3 +112,24 @@ func (w *ReportGeneratorModalWrapper) View(width, height int) string {
 	}
 	return w.modal.View(width, height)
 }
+
+// NationalHolidaysModalWrapper wraps NationalHolidaysModal to implement CalendarModal
+type NationalHolidaysModalWrapper struct {
+	modal *NationalHolidaysModal
+}
+
+func (w *NationalHolidaysModalWrapper) Update(msg tea.Msg) (CalendarModal, tea.Cmd) {
+	if w.modal == nil {
+		return nil, nil
+	}
+	updated, cmd := w.modal.Update(msg)
+	w.modal = &updated
+	return w, cmd
+}
+
+func (w *NationalHolidaysModalWrapper) View(width, height int) string {
+	if w.modal == nil {
+		return ""
+	}
+	return w.modal.View(width, height)
+}
