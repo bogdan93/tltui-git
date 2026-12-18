@@ -112,3 +112,18 @@ func SeedWorkhourDetails() error {
 
 	return nil
 }
+
+func GetWorkhourDetailsByName(name string) (*domain.WorkhourDetails, error) {
+	var d domain.WorkhourDetails
+	err := db.QueryRow("SELECT id, name, short_name, is_work FROM workhour_details WHERE name = ? COLLATE NOCASE ORDER BY id LIMIT 1", name).
+		Scan(&d.ID, &d.Name, &d.ShortName, &d.IsWork)
+
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get workhour details by name: %w", err)
+	}
+
+	return &d, nil
+}

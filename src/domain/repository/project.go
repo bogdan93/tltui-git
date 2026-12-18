@@ -112,3 +112,18 @@ func SeedProjects() error {
 
 	return nil
 }
+
+func GetProjectByName(name string) (*domain.Project, error) {
+	var p domain.Project
+	err := db.QueryRow("SELECT id, odoo_id, name FROM projects WHERE name = ? COLLATE NOCASE ORDER BY id LIMIT 1", name).
+		Scan(&p.ID, &p.OdooID, &p.Name)
+
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get project by name: %w", err)
+	}
+
+	return &p, nil
+}
