@@ -61,6 +61,7 @@ func (m CalendarModel) renderHelpModal() string {
 		{"p", "Paste yanked workhours to selected day"},
 		{"d, x", "Delete all workhours from selected day"},
 		{"g", "Generate report for current month"},
+		{"n", "Fill national holidays for current month"},
 		{"enter", "View/edit workhours for selected day"},
 		{"?", "Toggle this help"},
 		{"q/esc", "Quit"},

@@ -5,6 +5,7 @@ import (
 	"time"
 	"tltui/src/common"
 	"tltui/src/domain"
+	"tltui/src/domain/holidays"
 	"tltui/src/domain/repository"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -230,4 +231,101 @@ func (m CalendarModel) handleOpenDayView() (CalendarModel, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+type NationalHolidaysFetchedMsg struct {
+	Year     int
+	Month    time.Month
+	Holidays []holidays.Holiday
+	Err      error
+}
+
+func fetchNationalHolidaysCmd(year int, month time.Month) tea.Cmd {
+	return func() tea.Msg {
+		hs, err := holidays.FetchPublicHolidays(year, holidays.CountryRomania)
+		if err != nil {
+			return NationalHolidaysFetchedMsg{Year: year, Month: month, Err: err}
+		}
+		return NationalHolidaysFetchedMsg{
+			Year:     year,
+			Month:    month,
+			Holidays: holidays.FilterByMonth(hs, year, month),
+		}
+	}
+}
+
+func (m CalendarModel) handleFetchNationalHolidays() (CalendarModel, tea.Cmd) {
+	if m.ActiveModal != nil {
+		return m, nil
+	}
+	return m, tea.Batch(
+		common.NotifyInfo("Fetching national holidays…"),
+		fetchNationalHolidaysCmd(m.ViewYear, time.Month(m.ViewMonth)),
+	)
+}
+
+func (m CalendarModel) handleNationalHolidaysFetched(msg NationalHolidaysFetchedMsg) (CalendarModel, tea.Cmd) {
+	if msg.Err != nil {
+		return m, common.NotifyError("Failed to fetch national holidays", msg.Err)
+	}
+	if m.ActiveModal != nil {
+		return m, nil
+	}
+
+	items := make([]NationalHolidayItem, 0, len(msg.Holidays))
+	for _, h := range msg.Holidays {
+		name := h.LocalName
+		if h.Name != "" && h.Name != h.LocalName {
+			name = fmt.Sprintf("%s (%s)", h.LocalName, h.Name)
+		}
+		items = append(items, NationalHolidayItem{
+			Date: h.Date,
+			Name: name,
+			Skip: len(m.getWorkhoursForDate(h.Date)) > 0,
+		})
+	}
+
+	m.ActiveModal = &NationalHolidaysModalWrapper{
+		modal: NewNationalHolidaysModal(msg.Year, msg.Month, items),
+	}
+	return m, nil
+}
+
+func (m CalendarModel) handleNationalHolidaysConfirmed(msg NationalHolidaysConfirmedMsg) (CalendarModel, tea.Cmd) {
+	m.ActiveModal = nil
+
+	project, err := repository.GetProjectByName(nationalHolidayProjectName)
+	if err != nil {
+		return m, common.NotifyError("Failed to look up project", err)
+	}
+	if project == nil {
+		return m, common.DispatchErrorNotification(fmt.Sprintf("Project %q not found", nationalHolidayProjectName))
+	}
+
+	details, err := repository.GetWorkhourDetailsByName(nationalHolidayDetailsName)
+	if err != nil {
+		return m, common.NotifyError("Failed to look up workhour details", err)
+	}
+	if details == nil {
+		return m, common.DispatchErrorNotification(fmt.Sprintf("Workhour details %q not found", nationalHolidayDetailsName))
+	}
+
+	added := 0
+	for _, date := range msg.Dates {
+		if len(m.getWorkhoursForDate(date)) > 0 {
+			continue
+		}
+		_, err := repository.CreateWorkhour(domain.Workhour{
+			Date:      date,
+			DetailsID: details.ID,
+			ProjectID: project.ID,
+			Hours:     nationalHolidayHours,
+		})
+		if err != nil {
+			return m, common.NotifyError("Failed to add national holiday", err)
+		}
+		added++
+	}
+
+	return m, common.NotifySuccess(fmt.Sprintf("🇷🇴 Added %d national holiday(s)", added))
 }
